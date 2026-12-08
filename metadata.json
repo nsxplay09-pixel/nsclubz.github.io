@@ -1,0 +1,8 @@
+{
+  "name": "NS CLUB",
+  "description": "Private Monte Carlo gaming salon featuring Blackjack, European Roulette, Grand Slots, and Provably Fair Dice with virtual chips.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

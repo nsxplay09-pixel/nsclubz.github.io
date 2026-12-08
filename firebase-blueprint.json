@@ -1,0 +1,1057 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Server-persisted NS CLUB player account, unique mobile/email identity, wallet balance, welcome bonus status, and personal payout settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this account.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player club username.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "description": "Normalized unique 10-15 digit mobile number.",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]{10,15}$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Account email address (empty string if registered by mobile only).",
+          "maxLength": 120
+        },
+        "upiId": {
+          "type": "string",
+          "description": "Player's own UPI ID for personal withdrawals.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9.\\-_]{2,48}@[a-zA-Z0-9]{2,32}$"
+        },
+        "bankAccount": {
+          "type": "string",
+          "description": "Optional personal bank account / IFSC for IMPS withdrawals.",
+          "maxLength": 80
+        },
+        "balance": {
+          "type": "number",
+          "description": "Current club wallet balance in INR."
+        },
+        "hasDeposited": {
+          "type": "boolean",
+          "description": "True once the user has completed at least one verified deposit."
+        },
+        "welcomeBonusClaimed": {
+          "type": "boolean",
+          "description": "True once the ₹5,000 welcome bonus is credited on account creation."
+        },
+        "lastDailyBonusDate": {
+          "type": "string",
+          "description": "Reserved date tracking field.",
+          "maxLength": 32
+        },
+        "oldPlayerBonusClaimed": {
+          "type": "boolean",
+          "description": "True once the ₹50 old player rebet bonus has been claimed."
+        },
+        "cryptoWallet": {
+          "type": "string",
+          "description": "Optional personal crypto wallet address (USDT/BTC/ETH/SOL) for global withdrawals.",
+          "maxLength": 120
+        },
+        "country": {
+          "type": "string",
+          "description": "Optional player country or preferred currency code.",
+          "maxLength": 60
+        },
+        "lastP2pOrderId": {
+          "type": "string",
+          "description": "Last settled P2P order ID for atomic receipt verification.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountNumber": {
+          "type": "string",
+          "description": "Unique 10-12 digit NS CLUB player account number for direct transfers without UTR.",
+          "minLength": 10,
+          "maxLength": 12,
+          "pattern": "^[0-9]{10,12}$"
+        },
+        "lastTransferId": {
+          "type": "string",
+          "description": "Last atomic player-to-player transfer ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "phone",
+        "email",
+        "upiId",
+        "bankAccount",
+        "balance",
+        "hasDeposited",
+        "welcomeBonusClaimed",
+        "lastDailyBonusDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PhoneRegistryEntry": {
+      "title": "PhoneRegistryEntry",
+      "description": "Uniqueness lock ensuring one mobile number can create at most one NS CLUB account.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "description": "Normalized unique 10-15 digit mobile number.",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]{10,15}$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID that claimed this mobile number.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["phone", "uid", "createdAt"]
+    },
+    "VerifiedUtrReceipt": {
+      "title": "VerifiedUtrReceipt",
+      "description": "Admin-verified real UPI deposit receipt received on the app QR (7806653104@fam).",
+      "type": "object",
+      "properties": {
+        "utr": {
+          "type": "string",
+          "description": "12-digit NPCI/UPI UTR reference number.",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^[0-9]{12}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Exact verified amount received in INR."
+        },
+        "receiverUpi": {
+          "type": "string",
+          "description": "Receiving app QR UPI ID.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9.\\-_]{2,48}@[a-zA-Z0-9]{2,32}$"
+        },
+        "qrOrderRef": {
+          "type": "string",
+          "description": "Optional QR order reference note.",
+          "maxLength": 60
+        },
+        "claimed": {
+          "type": "boolean",
+          "description": "True once credited to a player wallet."
+        },
+        "claimedByUid": {
+          "type": "string",
+          "description": "UID of player who claimed this verified UTR (empty if unclaimed).",
+          "maxLength": 128
+        },
+        "recordedByUid": {
+          "type": "string",
+          "description": "Admin UID who verified this UTR.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "utr",
+        "amount",
+        "receiverUpi",
+        "qrOrderRef",
+        "claimed",
+        "claimedByUid",
+        "recordedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UtrRegistryEntry": {
+      "title": "UtrRegistryEntry",
+      "description": "Single-use lock preventing the same 12-digit UTR from ever being credited twice.",
+      "type": "object",
+      "properties": {
+        "utr": {
+          "type": "string",
+          "description": "12-digit UTR number.",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^[0-9]{12}$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID credited for this UTR.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Credited amount in INR."
+        },
+        "p2pOrderId": {
+          "type": "string",
+          "description": "Optional P2P order ID when settled via player-to-player UPI.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["utr", "uid", "amount", "createdAt"]
+    },
+    "DepositVerificationRequest": {
+      "title": "DepositVerificationRequest",
+      "description": "Player UTR deposit verification submission tied to an app-generated QR order; does not credit balance until verified.",
+      "type": "object",
+      "properties": {
+        "reqId": {
+          "type": "string",
+          "description": "Unique request ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Submitting player UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player name.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "description": "Player mobile number.",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]{10,15}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Claimed deposit amount in INR."
+        },
+        "utr": {
+          "type": "string",
+          "description": "12-digit UTR, Crypto TxHash, or Gateway Payment ID submitted by player.",
+          "minLength": 6,
+          "maxLength": 100
+        },
+        "qrUpi": {
+          "type": "string",
+          "description": "App QR UPI ID or Merchant Crypto Wallet address.",
+          "maxLength": 120
+        },
+        "qrOrderRef": {
+          "type": "string",
+          "description": "Unique QR session reference generated by app.",
+          "minLength": 4,
+          "maxLength": 60
+        },
+        "senderUpi": {
+          "type": "string",
+          "description": "Player UPI ID or sender crypto address if provided.",
+          "maxLength": 120
+        },
+        "method": {
+          "type": "string",
+          "description": "Deposit channel label.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "txId": {
+          "type": "string",
+          "description": "Linked transaction ID in users/{uid}/transactions.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Completed", "Rejected"],
+          "description": "Verification status."
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Verification outcome note.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "reqId",
+        "uid",
+        "displayName",
+        "phone",
+        "amount",
+        "utr",
+        "qrUpi",
+        "qrOrderRef",
+        "senderUpi",
+        "method",
+        "txId",
+        "status",
+        "reviewNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Deposit, withdrawal, or ₹5,000 player bonus ledger entry.",
+      "type": "object",
+      "properties": {
+        "txId": {
+          "type": "string",
+          "description": "Unique transaction ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["welcome_bonus", "deposit", "withdraw", "transfer_out", "transfer_in"],
+          "description": "Transaction type."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount in INR."
+        },
+        "method": {
+          "type": "string",
+          "description": "Payment channel label.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "destinationOrRef": {
+          "type": "string",
+          "description": "Target personal UPI/bank, account number, or 12-digit UTR reference.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Recorded", "Completed", "Rejected"],
+          "description": "Ledger status."
+        },
+        "p2pOrderId": {
+          "type": "string",
+          "description": "Optional P2P order ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transferId": {
+          "type": "string",
+          "description": "Optional direct account-number transfer ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "txId",
+        "uid",
+        "type",
+        "amount",
+        "method",
+        "destinationOrRef",
+        "status",
+        "createdAt"
+      ]
+    },
+    "BetRecord": {
+      "title": "BetRecord",
+      "description": "Real settled game round record for a player.",
+      "type": "object",
+      "properties": {
+        "betId": {
+          "type": "string",
+          "description": "Unique bet ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "game": {
+          "type": "string",
+          "description": "Game title.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "wager": {
+          "type": "number",
+          "description": "Wager amount in INR."
+        },
+        "payout": {
+          "type": "number",
+          "description": "Gross payout in INR."
+        },
+        "net": {
+          "type": "number",
+          "description": "Net profit or loss in INR."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Round result summary.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "betId",
+        "uid",
+        "game",
+        "wager",
+        "payout",
+        "net",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "PendingBet": {
+      "title": "PendingBet",
+      "description": "Active timed-game wager stored on server so it settles with real results even if the user closes the game or app.",
+      "type": "object",
+      "properties": {
+        "betId": {
+          "type": "string",
+          "description": "Unique pending bet ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameKey": {
+          "type": "string",
+          "enum": [
+            "wingo_30s",
+            "wingo_1m",
+            "wingo_3m",
+            "wingo_5m",
+            "k3",
+            "fived",
+            "moto",
+            "aviator"
+          ],
+          "description": "Live game identifier."
+        },
+        "period": {
+          "type": "string",
+          "description": "Period or flight number.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "selection": {
+          "type": "string",
+          "description": "Player selection or Aviator bet label.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "stake": {
+          "type": "number",
+          "description": "Wager amount in INR."
+        },
+        "settleAt": {
+          "type": "number",
+          "description": "Epoch milliseconds when the round closes."
+        },
+        "autoCashoutAt": {
+          "type": "number",
+          "description": "Auto-cashout multiplier for Aviator (0 if none)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "betId",
+        "uid",
+        "gameKey",
+        "period",
+        "selection",
+        "stake",
+        "settleAt",
+        "autoCashoutAt",
+        "createdAt"
+      ]
+    },
+    "GlobalBetRecord": {
+      "title": "GlobalBetRecord",
+      "description": "Shared club-wide settled game round record visible across all accounts (zero PII).",
+      "type": "object",
+      "properties": {
+        "betId": {
+          "type": "string",
+          "description": "Unique bet ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Submitting player UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Player club username.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "game": {
+          "type": "string",
+          "description": "Game title.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "wager": {
+          "type": "number",
+          "description": "Wager amount in INR."
+        },
+        "payout": {
+          "type": "number",
+          "description": "Gross payout in INR."
+        },
+        "net": {
+          "type": "number",
+          "description": "Net profit or loss in INR."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Round result summary.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "betId",
+        "uid",
+        "playerName",
+        "game",
+        "wager",
+        "payout",
+        "net",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "WithdrawRequest": {
+      "title": "WithdrawRequest",
+      "description": "Player withdrawal payout request routed to personal UPI or IMPS bank account.",
+      "type": "object",
+      "properties": {
+        "reqId": {
+          "type": "string",
+          "description": "Unique withdrawal request ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Player auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player club username.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "description": "Player phone number.",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]{10,15}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Withdrawal amount in INR."
+        },
+        "method": {
+          "type": "string",
+          "description": "Payout channel (UPI Transfer or Bank Account IMPS).",
+          "maxLength": 60
+        },
+        "destination": {
+          "type": "string",
+          "description": "Player's personal UPI ID or Bank Account.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "txId": {
+          "type": "string",
+          "description": "Linked transaction ID in user's subcollection.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Completed", "Rejected"],
+          "description": "Current settlement status."
+        },
+        "utr": {
+          "type": "string",
+          "description": "12-digit bank RRN/UTR or Crypto TxHash payout receipt reference.",
+          "maxLength": 100
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Optional notes from gateway or admin.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Request creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Settlement update timestamp."
+        }
+      },
+      "required": [
+        "reqId",
+        "uid",
+        "displayName",
+        "phone",
+        "amount",
+        "method",
+        "destination",
+        "txId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GatewayConfig": {
+      "title": "GatewayConfig",
+      "description": "Payment and payout gateway configuration settings.",
+      "type": "object",
+      "properties": {
+        "autoSettle": {
+          "type": "boolean",
+          "description": "Whether automated instant payout settlement is enabled."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Active payout gateway provider (cashfree, razorpayx, stripe, nowpayments, manual).",
+          "maxLength": 40
+        },
+        "merchantId": {
+          "type": "string",
+          "description": "Gateway client / merchant identifier.",
+          "maxLength": 100
+        },
+        "merchantUpi": {
+          "type": "string",
+          "description": "Official club UPI ID for QR/PhonePe/Paytm deposits.",
+          "maxLength": 80
+        },
+        "usdtTrc20": {
+          "type": "string",
+          "description": "Merchant USDT TRC20 receiving wallet address.",
+          "maxLength": 120
+        },
+        "usdtErc20": {
+          "type": "string",
+          "description": "Merchant USDT ERC20/BEP20 receiving wallet address.",
+          "maxLength": 120
+        },
+        "btcAddress": {
+          "type": "string",
+          "description": "Merchant Bitcoin receiving wallet address.",
+          "maxLength": 120
+        },
+        "ethAddress": {
+          "type": "string",
+          "description": "Merchant Ethereum receiving wallet address.",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last updated timestamp."
+        }
+      },
+      "required": ["autoSettle", "provider", "updatedAt"]
+    },
+    "P2pOrder": {
+      "title": "P2pOrder",
+      "description": "Player-to-player UPI matching order linking a withdrawing seller UPI with a depositing buyer UTR.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Order ID matching the seller's withdrawRequest ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerUid": {
+          "type": "string",
+          "description": "Withdrawing player UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "description": "Withdrawing player club display name.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "sellerUpi": {
+          "type": "string",
+          "description": "Withdrawing player UPI ID receiving real INR.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9.\\-_]{2,48}@[a-zA-Z0-9]{2,32}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Order amount in INR."
+        },
+        "txId": {
+          "type": "string",
+          "description": "Seller withdrawal transaction ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Paid", "Completed", "Cancelled"],
+          "description": "Current P2P order state."
+        },
+        "buyerUid": {
+          "type": "string",
+          "description": "Depositing player UID once claimed.",
+          "maxLength": 128
+        },
+        "buyerName": {
+          "type": "string",
+          "description": "Depositing player display name.",
+          "maxLength": 60
+        },
+        "buyerUtr": {
+          "type": "string",
+          "description": "12-digit UTR paid by buyer to seller UPI.",
+          "maxLength": 100
+        },
+        "buyerTxId": {
+          "type": "string",
+          "description": "Buyer pending deposit transaction ID.",
+          "maxLength": 128
+        },
+        "buyerUpi": {
+          "type": "string",
+          "description": "Optional buyer UPI ID.",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "orderId",
+        "sellerUid",
+        "sellerName",
+        "sellerUpi",
+        "amount",
+        "txId",
+        "status",
+        "buyerUid",
+        "buyerName",
+        "buyerUtr",
+        "buyerTxId",
+        "buyerUpi",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccountDirectoryEntry": {
+      "title": "AccountDirectoryEntry",
+      "description": "Public non-PII lookup mapping a 10-digit NS CLUB account number to a player's UID and club display name.",
+      "type": "object",
+      "properties": {
+        "accountNumber": {
+          "type": "string",
+          "description": "Unique 10-12 digit club account number.",
+          "minLength": 10,
+          "maxLength": 12,
+          "pattern": "^[0-9]{10,12}$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player club username (zero PII).",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["accountNumber", "uid", "displayName", "createdAt"]
+    },
+    "PlayerTransfer": {
+      "title": "PlayerTransfer",
+      "description": "Atomic player-to-player balance transfer by NS CLUB account number without requiring a UTR.",
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "type": "string",
+          "description": "Unique transfer ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "description": "Sender Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "description": "Sender display name.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "fromAccountNumber": {
+          "type": "string",
+          "description": "Sender 10-12 digit account number.",
+          "minLength": 10,
+          "maxLength": 12,
+          "pattern": "^[0-9]{10,12}$"
+        },
+        "toUid": {
+          "type": "string",
+          "description": "Recipient Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toName": {
+          "type": "string",
+          "description": "Recipient display name.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "toAccountNumber": {
+          "type": "string",
+          "description": "Recipient 10-12 digit account number.",
+          "minLength": 10,
+          "maxLength": 12,
+          "pattern": "^[0-9]{10,12}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Transferred amount in INR."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional transfer note.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server transfer timestamp."
+        }
+      },
+      "required": [
+        "transferId",
+        "fromUid",
+        "fromName",
+        "fromAccountNumber",
+        "toUid",
+        "toName",
+        "toAccountNumber",
+        "amount",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Player account profile, phone, balance, UPI/bank details, and bonus state."
+    },
+    "/phoneRegistry/{phone}": {
+      "schema": {
+        "$ref": "#/entities/PhoneRegistryEntry"
+      },
+      "description": "Unique mobile-number-to-UID reservation preventing duplicate accounts per mobile number."
+    },
+    "/verifiedUtrLedger/{utr}": {
+      "schema": {
+        "$ref": "#/entities/VerifiedUtrReceipt"
+      },
+      "description": "Verified UPI deposit UTR receipts received on the app QR (7806653104@fam)."
+    },
+    "/utrRegistry/{utr}": {
+      "schema": {
+        "$ref": "#/entities/UtrRegistryEntry"
+      },
+      "description": "Single-use UTR lock preventing duplicate credit claims."
+    },
+    "/depositRequests/{reqId}": {
+      "schema": {
+        "$ref": "#/entities/DepositVerificationRequest"
+      },
+      "description": "Player UTR verification claims tied to app QR deposits."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": {
+        "$ref": "#/entities/WalletTransaction"
+      },
+      "description": "Player deposit, withdrawal, and welcome bonus ledger."
+    },
+    "/users/{userId}/bets/{betId}": {
+      "schema": {
+        "$ref": "#/entities/BetRecord"
+      },
+      "description": "Player settled game bet history."
+    },
+    "/users/{userId}/pendingBets/{betId}": {
+      "schema": {
+        "$ref": "#/entities/PendingBet"
+      },
+      "description": "Active wagers persisted to settle even after closing the game or browser."
+    },
+    "/globalGameHistory/{betId}": {
+      "schema": {
+        "$ref": "#/entities/GlobalBetRecord"
+      },
+      "description": "Shared game history across all accounts in the app."
+    },
+    "/withdrawRequests/{reqId}": {
+      "schema": {
+        "$ref": "#/entities/WithdrawRequest"
+      },
+      "description": "Player withdrawal payout records for UPI transfers."
+    },
+    "/p2pOrders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/P2pOrder"
+      },
+      "description": "Player-to-player UPI order pool matching withdrawals with deposits."
+    },
+    "/gatewaySettings/{configId}": {
+      "schema": {
+        "$ref": "#/entities/GatewayConfig"
+      },
+      "description": "Admin configuration for payment gateway and automated payout settlements."
+    },
+    "/accountDirectory/{accountNumber}": {
+      "schema": {
+        "$ref": "#/entities/AccountDirectoryEntry"
+      },
+      "description": "Non-PII lookup index mapping player account numbers to UID and club name."
+    },
+    "/playerTransfers/{transferId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerTransfer"
+      },
+      "description": "Direct zero-UTR player-to-player balance transfers via NS CLUB account numbers."
+    }
+  }
+}

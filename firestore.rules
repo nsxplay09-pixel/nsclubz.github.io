@@ -1,0 +1,1089 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.size() >= 10 && phone.size() <= 15 && phone.matches('^[0-9]{10,15}$');
+    }
+
+    function isValidAccountNumber(acct) {
+      return acct is string && acct.size() >= 10 && acct.size() <= 12 && acct.matches('^[0-9]{10,12}$');
+    }
+
+    function isValidUtr(utr) {
+      return utr is string && utr.size() == 12 && utr.matches('^[0-9]{12}$');
+    }
+
+    function isValidPaymentRef(ref) {
+      return ref is string && ref.size() >= 6 && ref.size() <= 100 && ref.matches('^[a-zA-Z0-9_:\\-]{6,100}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'ns.x.play.09@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUpiOrEmpty(upi) {
+      return upi is string
+        && upi.size() <= 80
+        && (upi.size() == 0 || upi.matches('^[a-zA-Z0-9.\\-_]{2,48}@[a-zA-Z0-9]{2,32}$'));
+    }
+
+    function isValidPhoneRegistry(data, phone) {
+      return data.keys().hasAll(['phone', 'uid', 'createdAt'])
+        && data.keys().hasOnly(['phone', 'uid', 'createdAt'])
+        && isValidPhone(data.phone)
+        && data.phone == phone
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAccountDirectoryEntry(data, acct) {
+      return data.keys().hasAll(['accountNumber', 'uid', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['accountNumber', 'uid', 'displayName', 'createdAt'])
+        && isValidAccountNumber(data.accountNumber)
+        && data.accountNumber == acct
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 60
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlayerTransfer(data, transferId) {
+      return data.keys().hasAll([
+          'transferId',
+          'fromUid',
+          'fromName',
+          'fromAccountNumber',
+          'toUid',
+          'toName',
+          'toAccountNumber',
+          'amount',
+          'note',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'transferId',
+          'fromUid',
+          'fromName',
+          'fromAccountNumber',
+          'toUid',
+          'toName',
+          'toAccountNumber',
+          'amount',
+          'note',
+          'createdAt'
+        ])
+        && isValidId(data.transferId)
+        && data.transferId == transferId
+        && isValidId(data.fromUid)
+        && data.fromName is string
+        && data.fromName.size() >= 2
+        && data.fromName.size() <= 60
+        && isValidAccountNumber(data.fromAccountNumber)
+        && isValidId(data.toUid)
+        && data.toName is string
+        && data.toName.size() >= 2
+        && data.toName.size() <= 60
+        && isValidAccountNumber(data.toAccountNumber)
+        && data.fromAccountNumber != data.toAccountNumber
+        && data.amount is number
+        && data.amount >= 10
+        && data.amount <= 10000000
+        && data.note is string
+        && data.note.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVerifiedUtrReceipt(data, utr) {
+      return data.keys().hasAll([
+          'utr',
+          'amount',
+          'receiverUpi',
+          'qrOrderRef',
+          'claimed',
+          'claimedByUid',
+          'recordedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'utr',
+          'amount',
+          'receiverUpi',
+          'qrOrderRef',
+          'claimed',
+          'claimedByUid',
+          'recordedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidPaymentRef(data.utr)
+        && data.utr == utr
+        && data.amount is number
+        && data.amount > 0
+        && data.receiverUpi is string
+        && data.receiverUpi.size() >= 3
+        && data.receiverUpi.size() <= 120
+        && data.qrOrderRef is string
+        && data.qrOrderRef.size() <= 60
+        && data.claimed is bool
+        && data.claimedByUid is string
+        && data.claimedByUid.size() <= 128
+        && isValidId(data.recordedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUtrRegistry(data, utr) {
+      return data.keys().hasAll(['utr', 'uid', 'amount', 'createdAt'])
+        && data.keys().hasOnly(['utr', 'uid', 'amount', 'createdAt', 'p2pOrderId'])
+        && isValidPaymentRef(data.utr)
+        && data.utr == utr
+        && isValidId(data.uid)
+        && data.amount is number
+        && data.amount > 0
+        && (!('p2pOrderId' in data) || isValidId(data.p2pOrderId))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDepositRequest(data, reqId) {
+      return data.keys().hasAll([
+          'reqId',
+          'uid',
+          'displayName',
+          'phone',
+          'amount',
+          'utr',
+          'qrUpi',
+          'qrOrderRef',
+          'senderUpi',
+          'method',
+          'txId',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reqId',
+          'uid',
+          'displayName',
+          'phone',
+          'amount',
+          'utr',
+          'qrUpi',
+          'qrOrderRef',
+          'senderUpi',
+          'method',
+          'txId',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.reqId)
+        && data.reqId == reqId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 60
+        && isValidPhone(data.phone)
+        && data.amount is number
+        && data.amount >= 10
+        && isValidPaymentRef(data.utr)
+        && data.qrUpi is string
+        && data.qrUpi.size() >= 3
+        && data.qrUpi.size() <= 120
+        && data.qrOrderRef is string
+        && data.qrOrderRef.size() >= 4
+        && data.qrOrderRef.size() <= 60
+        && data.senderUpi is string
+        && data.senderUpi.size() <= 120
+        && data.method is string
+        && data.method.size() >= 2
+        && data.method.size() <= 60
+        && isValidId(data.txId)
+        && data.status in ['Pending', 'Completed', 'Rejected']
+        && data.reviewNote is string
+        && data.reviewNote.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'balance',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'phone',
+          'email',
+          'upiId',
+          'bankAccount',
+          'balance',
+          'hasDeposited',
+          'welcomeBonusClaimed',
+          'lastDailyBonusDate',
+          'createdAt',
+          'updatedAt',
+          'oldPlayerBonusClaimed',
+          'cryptoWallet',
+          'country',
+          'lastP2pOrderId',
+          'accountNumber',
+          'lastTransferId',
+          'isAdmin',
+          'role',
+          'admin'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 60
+        && (!('phone' in data) || isValidPhone(data.phone))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('upiId' in data) || isValidUpiOrEmpty(data.upiId))
+        && (!('bankAccount' in data) || (data.bankAccount is string && data.bankAccount.size() <= 80))
+        && data.balance is number
+        && data.balance >= 0
+        && (!('hasDeposited' in data) || data.hasDeposited is bool)
+        && (!('welcomeBonusClaimed' in data) || data.welcomeBonusClaimed is bool)
+        && (!('lastDailyBonusDate' in data) || (data.lastDailyBonusDate is string && data.lastDailyBonusDate.size() <= 32))
+        && (!('oldPlayerBonusClaimed' in data) || data.oldPlayerBonusClaimed is bool)
+        && (!('cryptoWallet' in data) || (data.cryptoWallet is string && data.cryptoWallet.size() <= 120))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 60))
+        && (!('lastP2pOrderId' in data) || isValidId(data.lastP2pOrderId))
+        && (!('accountNumber' in data) || isValidAccountNumber(data.accountNumber))
+        && (!('lastTransferId' in data) || isValidId(data.lastTransferId))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWalletTransaction(data, userId, txId) {
+      return data.keys().hasAll([
+          'txId',
+          'uid',
+          'type',
+          'amount',
+          'method',
+          'destinationOrRef',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'txId',
+          'uid',
+          'type',
+          'amount',
+          'method',
+          'destinationOrRef',
+          'status',
+          'createdAt',
+          'utr',
+          'p2pOrderId',
+          'transferId'
+        ])
+        && isValidId(data.txId)
+        && data.txId == txId
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.type in ['welcome_bonus', 'deposit', 'withdraw', 'transfer_out', 'transfer_in']
+        && data.amount is number
+        && data.amount > 0
+        && data.method is string
+        && data.method.size() >= 2
+        && data.method.size() <= 60
+        && data.destinationOrRef is string
+        && data.destinationOrRef.size() >= 2
+        && data.destinationOrRef.size() <= 120
+        && data.status in ['Pending', 'Recorded', 'Completed', 'Rejected']
+        && (!('utr' in data) || (data.utr is string && data.utr.size() <= 100))
+        && (!('p2pOrderId' in data) || isValidId(data.p2pOrderId))
+        && (!('transferId' in data) || isValidId(data.transferId))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWithdrawRequest(data, reqId) {
+      return data.keys().hasAll([
+          'reqId',
+          'uid',
+          'displayName',
+          'phone',
+          'amount',
+          'method',
+          'destination',
+          'txId',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reqId',
+          'uid',
+          'displayName',
+          'phone',
+          'amount',
+          'method',
+          'destination',
+          'txId',
+          'status',
+          'utr',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.reqId)
+        && data.reqId == reqId
+        && isValidId(data.uid)
+        && (data.uid == request.auth.uid || isAdmin())
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 60
+        && isValidPhone(data.phone)
+        && data.amount is number
+        && data.amount >= 100
+        && data.method is string
+        && data.method.size() <= 60
+        && data.destination is string
+        && data.destination.size() >= 2
+        && data.destination.size() <= 120
+        && isValidId(data.txId)
+        && data.status in ['Pending', 'Completed', 'Rejected']
+        && (!('utr' in data) || (data.utr is string && data.utr.size() <= 100))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidP2pOrder(data, orderId) {
+      return data.keys().hasAll([
+          'orderId',
+          'sellerUid',
+          'sellerName',
+          'sellerUpi',
+          'amount',
+          'txId',
+          'status',
+          'buyerUid',
+          'buyerName',
+          'buyerUtr',
+          'buyerTxId',
+          'buyerUpi',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId',
+          'sellerUid',
+          'sellerName',
+          'sellerUpi',
+          'amount',
+          'txId',
+          'status',
+          'buyerUid',
+          'buyerName',
+          'buyerUtr',
+          'buyerTxId',
+          'buyerUpi',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.orderId)
+        && data.orderId == orderId
+        && isValidId(data.sellerUid)
+        && data.sellerName is string
+        && data.sellerName.size() >= 2
+        && data.sellerName.size() <= 60
+        && data.sellerUpi is string
+        && data.sellerUpi.size() >= 3
+        && data.sellerUpi.size() <= 80
+        && data.sellerUpi.matches('^[a-zA-Z0-9.\\-_]{2,48}@[a-zA-Z0-9]{2,32}$')
+        && data.amount is number
+        && data.amount >= 100
+        && isValidId(data.txId)
+        && data.status in ['Open', 'Paid', 'Completed', 'Cancelled']
+        && data.buyerUid is string
+        && data.buyerUid.size() <= 128
+        && data.buyerName is string
+        && data.buyerName.size() <= 60
+        && data.buyerUtr is string
+        && data.buyerUtr.size() <= 100
+        && data.buyerTxId is string
+        && data.buyerTxId.size() <= 128
+        && isValidUpiOrEmpty(data.buyerUpi)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBetRecord(data, userId, betId) {
+      return data.keys().hasAll([
+          'betId',
+          'uid',
+          'game',
+          'wager',
+          'payout',
+          'net',
+          'summary',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'betId',
+          'uid',
+          'game',
+          'wager',
+          'payout',
+          'net',
+          'summary',
+          'createdAt'
+        ])
+        && isValidId(data.betId)
+        && data.betId == betId
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.game is string
+        && data.game.size() >= 2
+        && data.game.size() <= 60
+        && data.wager is number
+        && data.wager >= 0
+        && data.payout is number
+        && data.payout >= 0
+        && data.net is number
+        && data.summary is string
+        && data.summary.size() >= 1
+        && data.summary.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGlobalBetRecord(data, betId) {
+      return data.keys().hasAll([
+          'betId',
+          'uid',
+          'playerName',
+          'game',
+          'wager',
+          'payout',
+          'net',
+          'summary',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'betId',
+          'uid',
+          'playerName',
+          'game',
+          'wager',
+          'payout',
+          'net',
+          'summary',
+          'createdAt'
+        ])
+        && isValidId(data.betId)
+        && data.betId == betId
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 60
+        && data.game is string
+        && data.game.size() >= 2
+        && data.game.size() <= 60
+        && data.wager is number
+        && data.wager >= 0
+        && data.payout is number
+        && data.payout >= 0
+        && data.net is number
+        && data.summary is string
+        && data.summary.size() >= 1
+        && data.summary.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPendingBet(data, userId, betId) {
+      return data.keys().hasAll([
+          'betId',
+          'uid',
+          'gameKey',
+          'period',
+          'selection',
+          'stake',
+          'settleAt',
+          'autoCashoutAt',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'betId',
+          'uid',
+          'gameKey',
+          'period',
+          'selection',
+          'stake',
+          'settleAt',
+          'autoCashoutAt',
+          'createdAt'
+        ])
+        && isValidId(data.betId)
+        && data.betId == betId
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.gameKey in ['wingo_30s', 'wingo_1m', 'wingo_3m', 'wingo_5m', 'k3', 'fived', 'moto', 'aviator']
+        && data.period is string
+        && data.period.size() >= 1
+        && data.period.size() <= 40
+        && data.selection is string
+        && data.selection.size() >= 1
+        && data.selection.size() <= 60
+        && data.stake is number
+        && data.stake > 0
+        && data.settleAt is number
+        && data.settleAt > 0
+        && data.autoCashoutAt is number
+        && data.autoCashoutAt >= 0
+        && data.createdAt is timestamp;
+    }
+
+    match /phoneRegistry/{phone} {
+      allow get: if isSignedIn() && isValidPhone(phone);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidPhone(phone)
+        && isValidPhoneRegistry(incoming(), phone)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /accountDirectory/{accountNumber} {
+      allow get: if isSignedIn() && isValidAccountNumber(accountNumber);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidAccountNumber(accountNumber)
+        && isValidAccountDirectoryEntry(incoming(), accountNumber)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isOwner(existing().uid)
+        && isValidAccountNumber(accountNumber)
+        && isValidAccountDirectoryEntry(incoming(), accountNumber)
+        && incoming().accountNumber == existing().accountNumber
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+      allow delete: if false;
+    }
+
+    match /playerTransfers/{transferId} {
+      allow get: if isSignedIn()
+        && isValidId(transferId)
+        && (resource == null || existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(transferId)
+        && isValidPlayerTransfer(incoming(), transferId)
+        && incoming().fromUid == request.auth.uid
+        && incoming().toUid != request.auth.uid
+        && incoming().createdAt is timestamp
+        && getAfter(/databases/$(database)/documents/users/$(incoming().fromUid)).data.lastTransferId == transferId
+        && getAfter(/databases/$(database)/documents/users/$(incoming().toUid)).data.lastTransferId == transferId;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /verifiedUtrLedger/{utr} {
+      allow get: if isSignedIn() && isValidPaymentRef(utr);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidPaymentRef(utr)
+        && isValidVerifiedUtrReceipt(incoming(), utr)
+        && incoming().recordedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidPaymentRef(utr)
+        && isValidVerifiedUtrReceipt(incoming(), utr)
+        && incoming().utr == existing().utr
+        && incoming().amount == existing().amount
+        && incoming().receiverUpi == existing().receiverUpi
+        && incoming().recordedByUid == existing().recordedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'claimedByUid', 'qrOrderRef', 'updatedAt'])
+          ) ||
+          (
+            existing().claimed == false
+            && incoming().claimed == true
+            && incoming().claimedByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'claimedByUid', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/utrRegistry/$(utr)).data.uid == request.auth.uid
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /utrRegistry/{utr} {
+      allow get: if isSignedIn() && isValidPaymentRef(utr);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidPaymentRef(utr)
+        && isValidUtrRegistry(incoming(), utr)
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().uid == request.auth.uid
+            && get(/databases/$(database)/documents/verifiedUtrLedger/$(utr)).data.claimed == false
+            && get(/databases/$(database)/documents/verifiedUtrLedger/$(utr)).data.amount == incoming().amount
+          ) ||
+          (
+            'p2pOrderId' in incoming()
+            && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.sellerUid == request.auth.uid
+            && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.status == 'Paid'
+            && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.buyerUtr == utr
+            && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.buyerUid == incoming().uid
+            && getAfter(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.status == 'Completed'
+          )
+        );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /depositRequests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(reqId)
+        && isValidDepositRequest(incoming(), reqId)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().createdAt is timestamp
+        && incoming().updatedAt is timestamp;
+      allow update: if isAdmin()
+        && isValidId(reqId)
+        && isValidDepositRequest(incoming(), reqId)
+        && existing().status == 'Pending'
+        && incoming().status in ['Completed', 'Rejected']
+        && incoming().uid == existing().uid
+        && incoming().utr == existing().utr
+        && incoming().amount == existing().amount
+        && incoming().qrUpi == existing().qrUpi
+        && incoming().qrOrderRef == existing().qrOrderRef
+        && incoming().txId == existing().txId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt is timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /withdrawRequests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(reqId)
+        && isValidWithdrawRequest(incoming(), reqId)
+        && incoming().uid == request.auth.uid
+        && incoming().status in ['Pending', 'Completed']
+        && incoming().createdAt is timestamp
+        && incoming().updatedAt is timestamp;
+      allow update: if (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid))
+        && isValidId(reqId)
+        && isValidWithdrawRequest(incoming(), reqId)
+        && existing().status == 'Pending'
+        && incoming().status in ['Completed', 'Rejected']
+        && incoming().uid == existing().uid
+        && incoming().amount == existing().amount
+        && incoming().txId == existing().txId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt is timestamp
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'utr', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'utr', 'adminNote', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /p2pOrders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId);
+      allow list: if isSignedIn() && (
+        existing().status == 'Open' ||
+        existing().sellerUid == request.auth.uid ||
+        existing().buyerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidP2pOrder(incoming(), orderId)
+        && incoming().sellerUid == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().buyerUid == ''
+        && incoming().buyerName == ''
+        && incoming().buyerUtr == ''
+        && incoming().buyerTxId == ''
+        && incoming().buyerUpi == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/withdrawRequests/$(orderId)).data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidP2pOrder(incoming(), orderId)
+        && incoming().orderId == existing().orderId
+        && incoming().sellerUid == existing().sellerUid
+        && incoming().sellerName == existing().sellerName
+        && incoming().sellerUpi == existing().sellerUpi
+        && incoming().amount == existing().amount
+        && incoming().txId == existing().txId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt is timestamp
+        && (
+          // Action: Depositing buyer submits 12-digit UTR on an Open P2P order
+          (
+            existing().status == 'Open'
+            && incoming().status == 'Paid'
+            && incoming().buyerUid == request.auth.uid
+            && incoming().buyerUid != existing().sellerUid
+            && isValidUtr(incoming().buyerUtr)
+            && isValidId(incoming().buyerTxId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerUid', 'buyerName', 'buyerUtr', 'buyerTxId', 'buyerUpi', 'updatedAt'])
+            && !exists(/databases/$(database)/documents/utrRegistry/$(incoming().buyerUtr))
+          ) ||
+          // Action: Withdrawing seller or Admin confirms real INR receipt & completes order
+          (
+            (isOwner(existing().sellerUid) || isAdmin())
+            && existing().status == 'Paid'
+            && incoming().status == 'Completed'
+            && incoming().buyerUid == existing().buyerUid
+            && incoming().buyerName == existing().buyerName
+            && incoming().buyerUtr == existing().buyerUtr
+            && incoming().buyerTxId == existing().buyerTxId
+            && incoming().buyerUpi == existing().buyerUpi
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/utrRegistry/$(existing().buyerUtr)).data.uid == existing().buyerUid
+          ) ||
+          // Action: Seller or Admin rejects unreceived P2P claim and reopens order
+          (
+            (isOwner(existing().sellerUid) || isAdmin())
+            && existing().status == 'Paid'
+            && incoming().status == 'Open'
+            && incoming().buyerUid == ''
+            && incoming().buyerName == ''
+            && incoming().buyerUtr == ''
+            && incoming().buyerTxId == ''
+            && incoming().buyerUpi == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerUid', 'buyerName', 'buyerUtr', 'buyerTxId', 'buyerUpi', 'updatedAt'])
+          ) ||
+          // Action: Seller or Admin cancels an Open unmatched P2P order
+          (
+            (isOwner(existing().sellerUid) || isAdmin())
+            && existing().status == 'Open'
+            && incoming().status == 'Cancelled'
+            && incoming().buyerUid == existing().buyerUid
+            && incoming().buyerUtr == existing().buyerUtr
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /gatewaySettings/{configId} {
+      allow get, list: if isSignedIn() && isValidId(configId);
+      allow create, update: if isAdmin() && isValidId(configId);
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().balance == 18
+        && incoming().welcomeBonusClaimed == true
+        && incoming().hasDeposited == false
+        && incoming().lastDailyBonusDate == ''
+        && incoming().createdAt is timestamp
+        && incoming().updatedAt is timestamp
+        && getAfter(/databases/$(database)/documents/phoneRegistry/$(incoming().phone)).data.uid == request.auth.uid;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (!('phone' in existing()) || incoming().phone == existing().phone)
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && (!('welcomeBonusClaimed' in existing()) || incoming().welcomeBonusClaimed == existing().welcomeBonusClaimed)
+        && incoming().updatedAt is timestamp
+        && (
+          // Action: One-time upgrade for legacy profile missing phone/email/bankAccount
+          (
+            isOwner(userId)
+            && !('phone' in existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'email', 'upiId', 'bankAccount', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/phoneRegistry/$(incoming().phone)).data.uid == request.auth.uid
+          ) ||
+          // Action: Update display name, personal UPI ID, bank account, crypto wallet, or country
+          (
+            (isOwner(userId) || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'upiId', 'bankAccount', 'cryptoWallet', 'country', 'updatedAt'])
+          ) ||
+          // Action: Update wallet balance after gameplay or withdrawal
+          (
+            (isOwner(userId) || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'updatedAt'])
+          ) ||
+          // Action: Record withdrawal & save personal UPI destination used
+          (
+            (isOwner(userId) || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'upiId', 'bankAccount', 'cryptoWallet', 'updatedAt'])
+          ) ||
+          // Action: Verified deposit credit (Admin approval or verified UTR claim)
+          (
+            (isOwner(userId) || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'hasDeposited', 'upiId', 'cryptoWallet', 'country', 'updatedAt'])
+            && incoming().hasDeposited == true
+            && incoming().balance >= existing().balance
+          ) ||
+          // Action: P2P seller (or Admin) confirms buyer payment and credits exact P2P order amount
+          (
+            'lastP2pOrderId' in incoming()
+            && isValidId(incoming().lastP2pOrderId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'hasDeposited', 'lastP2pOrderId', 'updatedAt'])
+            && incoming().hasDeposited == true
+            && (
+              get(/databases/$(database)/documents/p2pOrders/$(incoming().lastP2pOrderId)).data.sellerUid == request.auth.uid ||
+              isAdmin()
+            )
+            && get(/databases/$(database)/documents/p2pOrders/$(incoming().lastP2pOrderId)).data.buyerUid == userId
+            && get(/databases/$(database)/documents/p2pOrders/$(incoming().lastP2pOrderId)).data.status == 'Paid'
+            && incoming().balance == existing().balance + get(/databases/$(database)/documents/p2pOrders/$(incoming().lastP2pOrderId)).data.amount
+            && getAfter(/databases/$(database)/documents/p2pOrders/$(incoming().lastP2pOrderId)).data.status == 'Completed'
+          ) ||
+          // Action: Claim old player bonus
+          (
+            (isOwner(userId) || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'oldPlayerBonusClaimed', 'updatedAt'])
+          ) ||
+          // Action: One-time assignment of unique NS CLUB account number
+          (
+            isOwner(userId)
+            && !('accountNumber' in existing())
+            && 'accountNumber' in incoming()
+            && isValidAccountNumber(incoming().accountNumber)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['accountNumber', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/accountDirectory/$(incoming().accountNumber)).data.uid == userId
+          ) ||
+          // Action: Sender atomic debit for zero-UTR account-number player transfer
+          (
+            isOwner(userId)
+            && 'lastTransferId' in incoming()
+            && isValidId(incoming().lastTransferId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'lastTransferId', 'updatedAt'])
+            && incoming().balance < existing().balance
+            && incoming().balance >= 0
+            && (existing().balance - incoming().balance) <= (getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.amount + 0.02)
+            && (existing().balance - incoming().balance) >= (getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.amount - 0.02)
+            && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.fromUid == userId
+          ) ||
+          // Action: Recipient atomic credit for zero-UTR account-number player transfer
+          (
+            isSignedIn()
+            && 'lastTransferId' in incoming()
+            && isValidId(incoming().lastTransferId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'lastTransferId', 'updatedAt'])
+            && incoming().balance > existing().balance
+            && (incoming().balance - existing().balance) <= (getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.amount + 0.02)
+            && (incoming().balance - existing().balance) >= (getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.amount - 0.02)
+            && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.fromUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().lastTransferId)).data.toUid == userId
+          )
+        );
+
+      allow delete: if false;
+
+      match /transactions/{txId} {
+        allow get: if (isOwner(userId) || isAdmin())
+          && isValidId(userId)
+          && isValidId(txId)
+          && (resource == null || existing().uid == userId);
+
+        allow list: if (isOwner(userId) || isAdmin())
+          && isValidId(userId);
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(txId)
+          && isValidWalletTransaction(incoming(), userId, txId)
+          && incoming().createdAt is timestamp
+          && (
+            (
+              (isOwner(userId) || isAdmin())
+              && incoming().type != 'transfer_in'
+              && (
+                incoming().type != 'transfer_out' ||
+                (
+                  'transferId' in incoming()
+                  && isValidId(incoming().transferId)
+                  && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().transferId)).data.fromUid == request.auth.uid
+                  && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().transferId)).data.amount == incoming().amount
+                )
+              )
+              && (
+                incoming().type != 'deposit' ||
+                incoming().status == 'Pending' ||
+                isAdmin() ||
+                (
+                  isValidPaymentRef(incoming().destinationOrRef)
+                  && get(/databases/$(database)/documents/verifiedUtrLedger/$(incoming().destinationOrRef)).data.claimed == false
+                  && get(/databases/$(database)/documents/verifiedUtrLedger/$(incoming().destinationOrRef)).data.amount == incoming().amount
+                  && getAfter(/databases/$(database)/documents/utrRegistry/$(incoming().destinationOrRef)).data.uid == request.auth.uid
+                )
+              )
+            ) ||
+            (
+              incoming().type == 'transfer_in'
+              && incoming().status == 'Completed'
+              && 'transferId' in incoming()
+              && isValidId(incoming().transferId)
+              && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().transferId)).data.fromUid == request.auth.uid
+              && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().transferId)).data.toUid == userId
+              && getAfter(/databases/$(database)/documents/playerTransfers/$(incoming().transferId)).data.amount == incoming().amount
+            )
+          );
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(txId)
+          && isValidWalletTransaction(incoming(), userId, txId)
+          && existing().status == 'Pending'
+          && incoming().status in ['Completed', 'Rejected']
+          && incoming().txId == existing().txId
+          && incoming().uid == existing().uid
+          && incoming().type == existing().type
+          && incoming().amount == existing().amount
+          && incoming().method == existing().method
+          && incoming().destinationOrRef == existing().destinationOrRef
+          && incoming().createdAt == existing().createdAt
+          && (
+            (
+              (isAdmin() || isOwner(userId))
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['status']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'utr'])
+              )
+            ) ||
+            (
+              'p2pOrderId' in incoming()
+              && isValidId(incoming().p2pOrderId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'p2pOrderId'])
+              && (
+                get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.sellerUid == request.auth.uid ||
+                isAdmin()
+              )
+              && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.buyerUid == userId
+              && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.buyerTxId == txId
+              && get(/databases/$(database)/documents/p2pOrders/$(incoming().p2pOrderId)).data.status == 'Paid'
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      match /bets/{betId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(betId)
+          && (resource == null || existing().uid == request.auth.uid);
+
+        allow list: if isOwner(userId)
+          && isValidId(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(betId)
+          && isValidBetRecord(incoming(), userId, betId)
+          && incoming().createdAt is timestamp;
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(betId)
+          && existing().uid == request.auth.uid;
+      }
+
+      match /pendingBets/{betId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(betId)
+          && (resource == null || existing().uid == request.auth.uid);
+
+        allow list: if isOwner(userId)
+          && isValidId(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(betId)
+          && isValidPendingBet(incoming(), userId, betId)
+          && incoming().createdAt is timestamp;
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(betId)
+          && existing().uid == request.auth.uid;
+      }
+    }
+
+    match /globalGameHistory/{betId} {
+      allow get: if isSignedIn() && isValidId(betId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(betId)
+        && isValidGlobalBetRecord(incoming(), betId)
+        && incoming().createdAt is timestamp;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
